@@ -192,8 +192,10 @@ process environment take precedence over the repo-level `.env` file.
 | `DATABASE_URL` | `sqlite:///apps/api/data/app.db` | SQLAlchemy database URL |
 | `DEMO_ADMIN_USERNAME` | `admin` | Username created when no admin exists |
 | `DEMO_ADMIN_PASSWORD` | `changeme` | Password used only when seeding that user |
+| `SESSION_COOKIE_NAME` | `harness_session` | Name of the server-side session cookie |
 | `SESSION_DAYS` | `7` | Session lifetime |
 | `SECURE_COOKIES` | `false` | Set `true` behind HTTPS |
+| `STATIC_DIR` | `apps/web/dist` | Compiled frontend directory served by FastAPI |
 | `DEBUG` | `false` | Include upstream model error details in stream events |
 
 Changing the demo password variable does not overwrite an existing user's password. Use the Users

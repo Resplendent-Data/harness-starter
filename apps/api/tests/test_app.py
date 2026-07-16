@@ -153,3 +153,18 @@ def test_settings_load_and_validate_environment_values(monkeypatch: pytest.Monke
     assert settings.openai_model == "openai:test-model"
     assert settings.session_days == 14
     assert settings.secure_cookies is True
+
+
+def test_env_example_documents_every_application_setting() -> None:
+    documented_keys: set[str] = set()
+    for line in (REPO_ROOT / ".env.example").read_text().splitlines():
+        assignment = line.removeprefix("# ").strip()
+        if "=" not in assignment:
+            continue
+        key, _ = assignment.split("=", maxsplit=1)
+        if key.isupper():
+            documented_keys.add(key)
+
+    expected_keys = {field_name.upper() for field_name in Settings.model_fields}
+
+    assert documented_keys == expected_keys
