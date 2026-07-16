@@ -133,7 +133,11 @@ def stream_message(
         )
         chunks: list[str] = []
         try:
-            async for chunk in harness.stream(history):
+            async for chunk in harness.stream(
+                history,
+                conversation_id=conversation.id,
+                user_id=user.id,
+            ):
                 chunks.append(chunk)
                 yield _event("token", content=chunk)
         except HarnessConfigurationError as exc:

@@ -95,9 +95,14 @@ def test_chat_streams_tokens_and_persists_the_completed_reply(
     login(client, "admin", "changeme")
     conversation = client.post("/api/conversations", json={"title": "New conversation"})
     conversation_id = conversation.json()["id"]
+    expected_conversation_id = conversation_id
 
-    async def fake_stream(messages: list[dict[str, str]]):  # type: ignore[no-untyped-def]
+    async def fake_stream(  # type: ignore[no-untyped-def]
+        messages: list[dict[str, str]], *, conversation_id: str, user_id: str
+    ):
         assert messages[-1] == {"role": "user", "content": "Say hello"}
+        assert conversation_id == expected_conversation_id
+        assert user_id
         yield "Hello"
         yield " there."
 
@@ -142,6 +147,9 @@ def test_stream_reports_missing_model_configuration_without_crashing(
 def test_settings_load_and_validate_environment_values(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret")
     monkeypatch.setenv("OPENAI_MODEL", "openai:test-model")
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test-langsmith-secret")
+    monkeypatch.setenv("LANGSMITH_PROJECT", "test-project")
     monkeypatch.setenv("SESSION_DAYS", "14")
     monkeypatch.setenv("SECURE_COOKIES", "true")
 
@@ -151,6 +159,10 @@ def test_settings_load_and_validate_environment_values(monkeypatch: pytest.Monke
     assert settings.openai_api_key is not None
     assert settings.openai_api_key.get_secret_value() == "test-secret"
     assert settings.openai_model == "openai:test-model"
+    assert settings.langsmith_tracing is True
+    assert settings.langsmith_api_key is not None
+    assert settings.langsmith_api_key.get_secret_value() == "test-langsmith-secret"
+    assert settings.langsmith_project == "test-project"
     assert settings.session_days == 14
     assert settings.secure_cookies is True
 

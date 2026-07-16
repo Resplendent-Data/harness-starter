@@ -13,6 +13,7 @@ page.
 
 - FastAPI JSON API and production static-file host
 - LangChain `create_agent` configured for OpenAI
+- Optional LangSmith traces grouped into conversation threads
 - Arithmetic-only demo calculator tool
 - Token streaming over newline-delimited JSON (NDJSON)
 - React 19, TypeScript, Vite, TanStack Router, and TanStack Query
@@ -120,6 +121,48 @@ updates the current assistant bubble for each token.
 The streaming code follows LangChain's `stream_mode="messages"` interface. The small compatibility
 adapter in `harness.py` keeps LangChain event parsing out of the web layer.
 
+## Debugging chats with LangSmith
+
+LangSmith tracing is optional and disabled by default. Create a
+[LangSmith API key](https://docs.langchain.com/langsmith/create-account-api-key), then update `.env`
+and restart the API:
+
+```dotenv
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=your-langsmith-key
+LANGSMITH_PROJECT=harness-starter
+```
+
+For regional, self-hosted, or multi-workspace installations, also set `LANGSMITH_ENDPOINT` and
+`LANGSMITH_WORKSPACE_ID`. The harness configures LangSmith programmatically, so values loaded by
+`pydantic-settings` work without exporting them into the shell.
+
+Each chat turn is traced as `chat_turn`. The SQLite conversation ID becomes LangSmith's
+`thread_id`, so all turns from one chat appear together under the project's **Threads** tab. The
+authenticated user's internal UUID is recorded as `app_user_id`; usernames, session tokens, and
+passwords are never added as trace metadata. Run tags and metadata propagate to the agent, model,
+and calculator child runs, making tool choices, latency, token usage, errors, inputs, and outputs
+inspectable in one trace tree.
+
+To give a trace to another LLM for debugging, use the download button in LangSmith's Messages view
+to export the thread as Markdown. For structured analysis, install the separate
+[LangSmith CLI](https://docs.langchain.com/langsmith/langsmith-cli) and export recent trace trees as
+JSON:
+
+```bash
+langsmith trace list \
+  --project harness-starter \
+  --last-n-minutes 60 \
+  --show-hierarchy \
+  --full \
+  -o traces.json
+```
+
+Inspect and redact exports before attaching them to another model. When tracing is enabled,
+prompts, model responses, and tool inputs and outputs leave this application and are sent to the
+configured LangSmith service. Keep tracing disabled for data that policy or regulation does not
+allow you to send externally, or point `LANGSMITH_ENDPOINT` at an approved deployment.
+
 ## Customizing the harness
 
 The intended presentation path is to start in `apps/api/src/harness_app/harness.py`:
@@ -189,6 +232,11 @@ process environment take precedence over the repo-level `.env` file.
 | --- | --- | --- |
 | `OPENAI_API_KEY` | none | Required for live model calls |
 | `OPENAI_MODEL` | `gpt-5.6-luna` | OpenAI model used by `create_agent` |
+| `LANGSMITH_TRACING` | `false` | Enable LangSmith tracing for agent runs |
+| `LANGSMITH_API_KEY` | none | LangSmith credential required when tracing is enabled |
+| `LANGSMITH_PROJECT` | `harness-starter` | Project that receives traces |
+| `LANGSMITH_ENDPOINT` | `https://api.smith.langchain.com` | LangSmith cloud or self-hosted API URL |
+| `LANGSMITH_WORKSPACE_ID` | none | Required when the API key spans multiple workspaces |
 | `DATABASE_URL` | `sqlite:///apps/api/data/app.db` | SQLAlchemy database URL |
 | `DEMO_ADMIN_USERNAME` | `admin` | Username created when no admin exists |
 | `DEMO_ADMIN_PASSWORD` | `changeme` | Password used only when seeding that user |

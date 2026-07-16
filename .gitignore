@@ -18,6 +18,9 @@ apps/web/dist/
 .ruff_cache/
 .basedpyright/
 
+# Local telemetry exports may contain prompts, responses, and tool data.
+traces.json
+
 # Keep the seeded demo database, but ignore SQLite runtime sidecars.
 *.db-shm
 *.db-wal

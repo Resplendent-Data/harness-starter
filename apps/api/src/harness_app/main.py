@@ -17,6 +17,7 @@ from harness_app.routers import auth, conversations, users
 def create_app(settings: Settings | None = None) -> FastAPI:
     app_settings = settings or Settings()
     database = Database(app_settings.database_url)
+    harness = AgentHarness(app_settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -26,8 +27,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             username=app_settings.demo_admin_username,
             password=app_settings.demo_admin_password,
         )
-        yield
-        database.engine.dispose()
+        try:
+            yield
+        finally:
+            harness.close()
+            database.engine.dispose()
 
     app = FastAPI(
         title="Custom AI Harness Starter",
@@ -36,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = app_settings
     app.state.database = database
-    app.state.harness = AgentHarness(app_settings)
+    app.state.harness = harness
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]

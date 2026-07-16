@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{API_ROOT / 'data' / 'app.db'}"
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-5.6-luna"
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "harness-starter"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+    langsmith_workspace_id: str | None = None
     session_cookie_name: str = "harness_session"
     session_days: int = Field(default=7, ge=1, le=365)
     secure_cookies: bool = False

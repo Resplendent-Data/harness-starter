@@ -12,6 +12,7 @@ from langchain_openai import ChatOpenAI
 
 from harness_app.config import Settings
 from harness_app.prompting import SYSTEM_PROMPT
+from harness_app.telemetry import LangSmithTelemetry
 
 
 class HarnessConfigurationError(RuntimeError):
@@ -81,6 +82,7 @@ class AgentHarness:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._agent: Any | None = None
+        self.telemetry = LangSmithTelemetry(settings)
 
     def _get_agent(self) -> Any:
         if self.settings.openai_api_key is None:
@@ -102,26 +104,46 @@ class AgentHarness:
             )
         return self._agent
 
-    async def stream(self, messages: list[dict[str, str]]) -> AsyncIterator[str]:
+    async def stream(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        conversation_id: str,
+        user_id: str,
+    ) -> AsyncIterator[str]:
         agent = self._get_agent()
-        stream = agent.astream(
-            {"messages": messages},
-            stream_mode="messages",
-            version="v2",
+        try:
+            telemetry_context = self.telemetry.context()
+        except ValueError as exc:
+            raise HarnessConfigurationError(str(exc)) from exc
+
+        config = self.telemetry.run_config(
+            conversation_id=conversation_id,
+            user_id=user_id,
         )
-        async for event in stream:
-            token: Any | None = None
-            if isinstance(event, dict) and event.get("type") == "messages":
-                data = event.get("data")
-                if isinstance(data, tuple | list) and data:
-                    token = data[0]
-            elif isinstance(event, tuple | list) and event:
-                token = event[0]
-            if token is None:
-                continue
-            text = self._text_from_token(token)
-            if text:
-                yield text
+        with telemetry_context:
+            stream = agent.astream(
+                {"messages": messages},
+                config=config,
+                stream_mode="messages",
+                version="v2",
+            )
+            async for event in stream:
+                token: Any | None = None
+                if isinstance(event, dict) and event.get("type") == "messages":
+                    data = event.get("data")
+                    if isinstance(data, tuple | list) and data:
+                        token = data[0]
+                elif isinstance(event, tuple | list) and event:
+                    token = event[0]
+                if token is None:
+                    continue
+                text = self._text_from_token(token)
+                if text:
+                    yield text
+
+    def close(self) -> None:
+        self.telemetry.close()
 
     @staticmethod
     def _text_from_token(token: Any) -> str:
